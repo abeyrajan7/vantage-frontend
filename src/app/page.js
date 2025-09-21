@@ -1,95 +1,182 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+"use client";
 
-export default function Home() {
+import { useEffect, useRef, useState, useMemo } from "react";
+import Select from "react-select";
+
+export default function Page() {
+  const [selectedTopics, setSelectedTopics] = useState([]);
+  const [all, setAll] = useState([]);
+  const [visible, setVisible] = useState(10);
+  const sentinelRef = useRef(null);
+  const [inputValue, setInputValue] = useState("");
+  const startsWithFilter = (option, rawInput) => {
+    if (!rawInput) return false;
+    return option.label.toLowerCase().startsWith(rawInput.toLowerCase());
+  };
+
+  // Load JSON
+  useEffect(() => {
+    fetch("/cochrane_reviews.json")
+      .then((r) => r.json())
+      .then((data) => {
+        if (!Array.isArray(data)) return setAll([]);
+        const flat = data.flatMap((group) => {
+          const groupTopic = group[0]?.topic ?? "Unknown";
+          return group.map((r) => ({ ...r, topicGroup: groupTopic }));
+        });
+        setAll(flat);
+      })
+      .catch(console.error);
+  }, []);
+
+  useEffect(() => {
+    if (!sentinelRef.current) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          setVisible((v) => Math.min(v + 10, filtered.length));
+        }
+      },
+      { rootMargin: "300px 0px" }
+    );
+    io.observe(sentinelRef.current);
+    return () => io.disconnect();
+  }, [all.length]);
+
+  // Build topic options
+  const topicOptions = useMemo(() => {
+    const topics = new Set(all.map((r) => r.topic));
+    return [...topics].map((t) => ({ value: t, label: t }));
+  }, [all]);
+
+  // Filter based on selected topics
+  const filtered = useMemo(() => {
+    if (selectedTopics.length === 0) return all;
+    const topicSet = new Set(selectedTopics.map((t) => t.value));
+    return all.filter((r) => topicSet.has(r.topic));
+  }, [all, selectedTopics]);
+
+  const items = filtered.slice(0, visible);
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol>
-          <li>
-            Get started by editing <code>src/app/page.js</code>.
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
+    <main style={{ maxWidth: 860, margin: "40px auto", padding: "0 20px" }}>
+      <Select
+        options={topicOptions}
+        value={selectedTopics}
+        onChange={setSelectedTopics}
+        isMulti
+        placeholder="Search topics..."
+        inputValue={inputValue}
+        onInputChange={(val) => setInputValue(val)}
+        menuIsOpen={inputValue.length > 0}
+        filterOption={startsWithFilter}
+        styles={{
+          menu: (base) => ({
+            ...base,
+            zIndex: 9999,
+          }),
+        }}
+      />
 
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={styles.secondary}
-          >
-            Read our docs
-          </a>
+      {/* Selected tags */}
+      {selectedTopics.length > 0 && (
+        <div style={{ margin: "12px 0" }}>
+          <span style={{ fontWeight: 600, marginRight: 8 }}>Topics:</span>
+          {selectedTopics.map((t) => (
+            <span
+              key={t.value}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                background: "#962d91",
+                color: "white",
+                borderRadius: "20px",
+                padding: "4px 10px",
+                marginRight: "6px",
+                fontSize: 13,
+              }}
+            >
+              {t.label}
+              <button
+                onClick={() =>
+                  setSelectedTopics(
+                    selectedTopics.filter((s) => s.value !== t.value)
+                  )
+                }
+                style={{
+                  marginLeft: 6,
+                  background: "transparent",
+                  border: "none",
+                  color: "white",
+                  cursor: "pointer",
+                  fontWeight: "bold",
+                }}
+              >
+                ×
+              </button>
+            </span>
+          ))}
         </div>
-      </main>
-      <footer className={styles.footer}>
-        <a
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+      )}
+
+      {/* Count summary */}
+      <div style={{ margin: "12px 0", fontWeight: 500 }}>
+        {/* {filtered.length} Cochrane Reviews */}
+        {selectedTopics.length > 0 && (
+          <>
+            {filtered.length} matching{" "}
+            {selectedTopics.map((t) => t.label).join(", ")} in Cochrane Topic
+          </>
+        )}
+      </div>
+
+      <h1>Cochrane Library Reviews</h1>
+
+      {/* Results */}
+      <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+        {items.map((r, i) => (
+          <li
+            key={r.url + i}
+            style={{
+              borderLeft: "4px solid #962d91",
+              paddingLeft: 16,
+              paddingBottom: 12,
+              borderBottom: "1px solid #e5e7eb",
+              marginBottom: 18,
+            }}
+          >
+            <a
+              href={r.url}
+              target="_blank"
+              rel="noreferrer"
+              style={{
+                fontWeight: 600,
+                fontSize: 18,
+                color: "#0f172a",
+                textDecoration: "none",
+              }}
+            >
+              {r.title}
+            </a>
+            <p style={{ margin: "6px 0", color: "#475569" }}>{r.author}</p>
+            <p style={{ margin: 0, color: "#962d91", fontWeight: 500 }}>
+              {r.date}
+            </p>
+          </li>
+        ))}
+      </ul>
+
+      {/* Infinite scroll sentinel */}
+      <div
+        ref={sentinelRef}
+        style={{ textAlign: "center", padding: 16, color: "#64748b" }}
+      >
+        {visible < filtered.length
+          ? "Loading more…"
+          : filtered.length
+          ? "• End of list •"
+          : "Loading…"}
+      </div>
+    </main>
   );
 }
