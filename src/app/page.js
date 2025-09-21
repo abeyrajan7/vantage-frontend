@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useMemo } from "react";
-import Select from "react-select";
+import Select, { components } from 'react-select';
+import { FiSearch } from 'react-icons/fi';
 
 export default function Page() {
   const [selectedTopics, setSelectedTopics] = useState([]);
@@ -13,7 +14,6 @@ export default function Page() {
     if (!rawInput) return false;
     return option.label.toLowerCase().startsWith(rawInput.toLowerCase());
   };
-
   // Load JSON
   useEffect(() => {
     fetch("/cochrane_reviews.json")
@@ -57,9 +57,19 @@ export default function Page() {
   }, [all, selectedTopics]);
 
   const items = filtered.slice(0, visible);
-
+  const SearchIcon = (props) => (
+    <components.DropdownIndicator {...props}>
+      <FiSearch color="#962d91" size={18} />
+    </components.DropdownIndicator>
+  );
   return (
     <main style={{ maxWidth: 860, margin: "40px auto", padding: "0 20px" }}>
+      <div style={{
+        display: 'flex',
+        justifyContent: 'flex-end',   // pushes content to the right
+        paddingRight: '1rem'          // optional spacing from the edge
+      }}>
+        <div style={{ width: '250px' }}> {/* set desired width */}
       <Select
         options={topicOptions}
         value={selectedTopics}
@@ -70,13 +80,28 @@ export default function Page() {
         onInputChange={(val) => setInputValue(val)}
         menuIsOpen={inputValue.length > 0}
         filterOption={startsWithFilter}
+        components={{ DropdownIndicator: SearchIcon }}
         styles={{
+          control: (base, state) => ({
+            ...base,
+            borderColor: '#962d91',
+            boxShadow: state.isFocused ? '0 0 0 1px #962d91' : 'none',
+            '&:hover': {
+              borderColor: '#962d91',
+            },
+          }),
+          dropdownIndicator: (base) => ({
+            ...base,
+            padding: '0 8px',
+          }),
           menu: (base) => ({
             ...base,
             zIndex: 9999,
           }),
         }}
       />
+      </div>
+      </div>
 
       {/* Selected tags */}
       {selectedTopics.length > 0 && (
